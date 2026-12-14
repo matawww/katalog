@@ -65,6 +65,9 @@
   sel = sel.filter(function (l) { return l && byCode[l.c]; });
   function linesFor(code) { return sel.filter(function (l) { return l.c === code; }); }
   function isSel(code) { return sel.some(function (l) { return l.c === code; }); }
+  function colObj(p, name) { return (p.col || []).filter(function (c) { return c[0] === name; })[0]; }
+  // p.na = proizvod trenutno nije dostupan za narudžbu; c[3] === 0 = boja nije dostupna
+  function colNA(p, name) { var c = colObj(p, name); return !!(c && c[3] === 0); }
   function colorOf(p, name) {
     var f = (p.col || []).filter(function (c) { return c[0] === name; })[0];
     return f ? f[1] : null;
@@ -116,11 +119,12 @@
   }
   function card(p) {
     var on = isSel(p.c);
-    return '<div class="card' + (on ? ' sel' : '') + '" role="button" tabindex="0" aria-haspopup="dialog" data-code="' + esc(p.c) + '" aria-label="' + esc(p.n + ', šifra ' + p.c + ' – otvori detalje') + '">' +
+    return '<div class="card' + (on ? ' sel' : '') + (p.na ? ' na' : '') + '" role="button" tabindex="0" aria-haspopup="dialog" data-code="' + esc(p.c) + '" aria-label="' + esc(p.n + ', šifra ' + p.c + (p.na ? ', nedostupno' : '') + ' – otvori detalje') + '">' +
       '<div class="ph"><img loading="lazy" decoding="async" src="' + esc(p.i) + '" alt="">' +
       '<span class="check">' + ICON.check + '</span>' +
       '<span class="sel-tag">U upitu</span>' +
-      (p.x ? '<button type="button" class="more" data-info="' + esc(p.c) + '" data-gal="1" hidden aria-label="Više slika: ' + esc(p.n) + '">' + ICON.cam + '<em></em></button>' : '') +
+      (p.na ? '<span class="na-tag">Nedostupno</span>' : '') +
+      (p.x || p.g ? '<button type="button" class="more" data-info="' + esc(p.c) + '" data-gal="1" hidden aria-label="Više slika: ' + esc(p.n) + '">' + ICON.cam + '<em></em></button>' : '') +
       '</div>' +
       '<div class="bd"><div class="nm"><b>' + esc(p.n) + '</b><span class="code">' + esc(p.c) + '</span></div>' +
       '<div class="desc">' + esc(p.d) + '</div>' +
@@ -298,7 +302,8 @@
   // p.x = kandidati za dodatne slike; prikazuju se samo one koje se stvarno učitaju.
   var probed = {};
   function extras(p) {
-    if (!p.x) return Promise.resolve([]);
+    var g = (p.g || []).filter(function (u) { return u !== p.i; });
+    if (!p.x) return Promise.resolve(g);
     if (!probed[p.c]) {
       probed[p.c] = Promise.all(p.x.map(function (u) {
         return new Promise(function (res) {
@@ -307,7 +312,7 @@
           im.onerror = function () { res(null); };
           im.src = u;
         });
-      })).then(function (a) { return a.filter(Boolean); });
+      })).then(function (a) { return g.concat(a.filter(Boolean)); });
     }
     return probed[p.c];
   }
@@ -325,7 +330,8 @@
     var p = byCode[code];
     dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : '' };
     var cols = p.col ? p.col.map(function (c) {
-      return '<button type="button" class="cbtn" role="radio" aria-checked="false" data-col="' + esc(c[0]) + '" title="' + esc(c[0]) + '" aria-label="' + esc(c[0]) + '" style="background:' + esc(c[1]) + '"></button>';
+      var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : '');
+      return '<button type="button" class="cbtn' + (na ? ' na' : '') + '" role="radio" aria-checked="false" data-col="' + esc(c[0]) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '" style="background:' + esc(c[1]) + '"></button>';
     }).join('') + (p.more ? '<button type="button" class="cbtn cbtn-txt" role="radio" aria-checked="false" data-col="Druga boja">Druga boja</button>' : '') : '';
     dlg.innerHTML = '<button class="d-x" type="button" data-close aria-label="Zatvori">' + ICON.x + '</button>' +
       '<div class="d-in"><div class="d-img"><img src="' + esc(p.i) + '" alt="' + esc(p.n) + '"></div><div class="d-bd">' +
@@ -335,7 +341,8 @@
       '<p style="font:400 15.5px/1.5 var(--font-sans);color:var(--ink-700)">' + esc(p.d) + '</p>' +
       (p.hl ? '<div class="d-hl"><span class="eyebrow">' + esc(p.hl[0]) + '</span>' + esc(p.hl[1]) + '</div>' : '') +
 
-      '<div class="d-add">' +
+      (p.na ? '<div class="d-na"><b>Nedostupno</b>Proizvod trenutno nije na zalihi. Ponovno će biti dostupan kad dobavljač napuni zalihe.</div>' : '') +
+      '<div class="d-add' + (p.na ? ' off' : '') + '">' +
         (p.col ? '<div class="d-lbl">Boja <b id="dColName"></b></div><div class="d-cols" role="radiogroup" aria-label="Boja">' + cols + '</div>' : '') +
         '<div class="d-row"><div><div class="d-lbl"><label for="dQty">Količina</label></div>' +
           '<div class="qty"><button type="button" data-q="-1" aria-label="Manje">−</button>' +
@@ -345,7 +352,7 @@
         (p.pk ? '<div class="d-pk">' + ICON.box + '<p>' + pkText(p) + '</p>' +
           '<button type="button" class="btn btn-ghost" data-pk="' + p.pk[0] + '">+ ' + (p.pk[1] === 'kutija' ? 'kutija' : 'paket') + ' (' + p.pk[0] + ' kom)</button></div>' : '') +
         '<p class="hint" id="dHint" role="status"></p>' +
-        '<div class="d-btns"><button type="button" class="btn btn-lime btn-lg" data-add>' + ICON.check + ' Dodaj u upit</button>' +
+        '<div class="d-btns"><button type="button" class="btn btn-lime btn-lg" data-add' + (p.na ? ' disabled' : '') + '>' + ICON.check + ' Dodaj u upit</button>' +
         '<button type="button" class="btn btn-ghost btn-lg" data-go hidden>Pregledaj upit</button></div>' +
         '<ul class="d-lines" id="dLines"></ul>' +
       '</div>' +
@@ -360,19 +367,32 @@
     pickCol(dState.col);
     renderDLines();
     updSum();
+    if (dState.col && colObj(p, dState.col) && colObj(p, dState.col)[2]) return;
     extras(p).then(function (list) {
-      if (!list.length || !dlg.open) return;
-      var imgs = [p.i].concat(list), box = dlg.querySelector('.d-img');
-      box.classList.add('has-th');
-      box.insertAdjacentHTML('beforeend', '<div class="d-th">' + imgs.map(function (u, i) {
-        return '<button type="button" data-img="' + esc(u) + '" aria-label="Slika ' + (i + 1) + '"><img src="' + esc(u) + '" alt=""></button>';
-      }).join('') + '</div>');
-      showImg(gal ? list[0] : p.i);
+      if (!list.length || !dlg.open || dState.col) return;
+      setGallery([p.i].concat(list), gal ? list[0] : p.i);
     });
+  }
+  function setGallery(imgs, cur) {
+    var box = dlg.querySelector('.d-img'), th = box.querySelector('.d-th');
+    if (th) th.remove();
+    box.classList.toggle('has-th', imgs.length > 1);
+    if (imgs.length > 1) box.insertAdjacentHTML('beforeend', '<div class="d-th">' + imgs.map(function (u, i) {
+      return '<button type="button" data-img="' + esc(u) + '" aria-label="Slika ' + (i + 1) + '"><img src="' + esc(u) + '" alt=""></button>';
+    }).join('') + '</div>');
+    showImg(cur || imgs[0]);
   }
   function pickCol(name) {
     if (!dState) return;
     dState.col = name;
+    // slike odabrane boje
+    var co = colObj(dState.p, name);
+    if (co && co[2] && co[2].length) setGallery([dState.p.i].concat(co[2]), co[2][0]);
+    var na = colNA(dState.p, name), h = $('#dHint', dlg);
+    if (h && !dState.p.na) {
+      if (na) { h.className = 'hint'; h.textContent = 'Ova boja trenutno nije dostupna – odaberite drugu.'; }
+      else if (/^Ova boja/.test(h.textContent)) h.textContent = '';
+    }
     dlg.querySelectorAll('.cbtn').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.col === name ? 'true' : 'false'); });
     var lbl = $('#dColName', dlg);
     if (lbl) { lbl.textContent = name ? '· ' + name : '· odaberite'; lbl.classList.toggle('need', !name); }
@@ -413,7 +433,7 @@
     var im = e.target.closest('[data-img]');
     if (im) { showImg(im.dataset.img); return; }
     var cb = e.target.closest('.cbtn');
-    if (cb) { pickCol(cb.dataset.col); $('#dHint', dlg).textContent = ''; return; }
+    if (cb) { $('#dHint', dlg).textContent = ''; pickCol(cb.dataset.col); return; }
     var qb = e.target.closest('[data-q]');
     if (qb) {
       var inp = $('#dQty', dlg), v = (qtyVal() || 0) + parseInt(qb.dataset.q, 10);
@@ -430,7 +450,9 @@
     if (e.target.closest('[data-add]')) {
       var p = dState.p, h = $('#dHint', dlg), q = qtyVal();
       h.className = 'hint';
+      if (p.na) { h.textContent = 'Proizvod trenutno nije dostupan.'; return; }
       if (p.col && !dState.col) { h.textContent = 'Odaberite boju.'; return; }
+      if (colNA(p, dState.col)) { h.textContent = 'Ova boja trenutno nije dostupna – odaberite drugu.'; return; }
       if (!q) { h.textContent = 'Upišite količinu.'; $('#dQty', dlg).focus(); return; }
       var isNew = addLine(p.c, dState.col, q);
       h.className = 'hint ok';
