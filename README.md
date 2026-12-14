@@ -3,7 +3,7 @@
 Web katalog: https://matawww.github.io/katalog/
 
 - `index.html`, `app.css`, `app.js` – web stranica (kategorije, pretraga, odabir proizvoda, upit za cijenu)
-- `data.js` – podaci o proizvodima (370 proizvoda, 9 kategorija)
+- `data.js` – podaci o proizvodima (368 proizvoda, 9 kategorija)
 - `ds/` – MTHtech design system (fontovi i tokeni)
 
 Upit: kupac klikom označi proizvode, odabir se pamti u pregledniku. U panelu „Upit” upiše podatke
