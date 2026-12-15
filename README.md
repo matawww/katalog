@@ -23,5 +23,5 @@ RECOM_API_KEY=... python3 tools/osvjezi_recom.py
 ```
 
 Nedostupni proizvodi prikazuju se sivo s oznakom „Nedostupno” i ne mogu se dodati u upit.
-Proizvod ili boja bez „Dostupno za narudžbe”, ali s više od 5 komada „Dostupno odmah”, računa se
-kao dostupan; uz njega se crveno prikazuje broj komada dostupnih odmah (polje `lo`, u bojama 5. element).
+Proizvod ili boja bez „Dostupno za narudžbe”, ali s komadima „Dostupno odmah”, računa se kao dostupan
+(polje `lo`, u bojama 5. element): ispod 50 komada crveno piše broj komada, od 50 naviše „Na stanju”.

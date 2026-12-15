@@ -2,11 +2,11 @@
 """Osvježava data.js podacima iz Recom API-ja (https://recom.hr/api/v1).
 
 Za svaki proizvod s poljem "rid" (ID proizvoda u Recomu) dohvaća detalje i upisuje:
-  - na:  1 ako nijedna relevantna varijanta nije dostupna (ni za narudžbu, ni više od 5 odmah)
+  - na:  1 ako nijedna relevantna varijanta nije dostupna (ni za narudžbu, ni odmah)
   - g:   slike proizvoda (varijante) za galeriju
   - col: [naziv, boja, [slike], dostupno 1/0, (komada odmah)] – slike i dostupnost po boji
-  - lo:  broj komada „Dostupno odmah” kad za narudžbu nema ništa (varijanta se računa kao
-         dostupna ako je odmah dostupno više od 5 komada); prikazuje se crveno
+  - lo:  broj komada „Dostupno odmah” kad za narudžbu nema ništa (varijanta se tada računa
+         kao dostupna); stranica ispod 50 kom prikazuje broj crveno, a od 50 naviše „Na stanju”
 Ručno uređena polja (naziv, opis, cijena, laser, prijedlog personalizacije …) se ne diraju.
 
 Pokretanje (iz korijena repozitorija):
@@ -83,7 +83,7 @@ def images(v):
     return v['probed']
 
 
-MIN_ODMAH = 5  # „Dostupno odmah” mora biti veće od ovoga da bi se varijanta bez narudžbi računala kao dostupna
+MIN_ODMAH = 0  # varijanta bez narudžbi računa se kao dostupna ako je „Dostupno odmah” veće od ovoga
 
 
 def for_order(v):
@@ -91,7 +91,7 @@ def for_order(v):
 
 
 def now_only(v):
-    """Nema ništa za narudžbu, ali ima više od MIN_ODMAH komada dostupno odmah."""
+    """Nema ništa za narudžbu, ali ima komada dostupnih odmah."""
     return not for_order(v) and (v.get('stock_value') or 0) > MIN_ODMAH
 
 

@@ -387,3 +387,4 @@ img{max-width:100%}
 .lo b{font-weight:600;color:var(--red-700)}
 .d-lo{font-size:14px;margin-top:-4px}
 .d-lo[hidden]{display:none}
+.lo .lo-ok{color:var(--green-700);font-weight:600}
