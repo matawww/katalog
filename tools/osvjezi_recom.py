@@ -2,9 +2,11 @@
 """Osvježava data.js podacima iz Recom API-ja (https://recom.hr/api/v1).
 
 Za svaki proizvod s poljem "rid" (ID proizvoda u Recomu) dohvaća detalje i upisuje:
-  - na:  1 ako nijedna relevantna varijanta nema "Dostupno za narudžbe" (available_for_order > 0)
+  - na:  1 ako nijedna relevantna varijanta nije dostupna (ni za narudžbu, ni više od 5 odmah)
   - g:   slike proizvoda (varijante) za galeriju
-  - col: [naziv, boja, [slike], dostupno 1/0] – slike i dostupnost po boji
+  - col: [naziv, boja, [slike], dostupno 1/0, (komada odmah)] – slike i dostupnost po boji
+  - lo:  broj komada „Dostupno odmah” kad za narudžbu nema ništa (varijanta se računa kao
+         dostupna ako je odmah dostupno više od 5 komada); prikazuje se crveno
 Ručno uređena polja (naziv, opis, cijena, laser, prijedlog personalizacije …) se ne diraju.
 
 Pokretanje (iz korijena repozitorija):
@@ -81,8 +83,20 @@ def images(v):
     return v['probed']
 
 
-def avail(v):
+MIN_ODMAH = 5  # „Dostupno odmah” mora biti veće od ovoga da bi se varijanta bez narudžbi računala kao dostupna
+
+
+def for_order(v):
     return (v.get('available_for_order') or 0) > 0
+
+
+def now_only(v):
+    """Nema ništa za narudžbu, ali ima više od MIN_ODMAH komada dostupno odmah."""
+    return not for_order(v) and (v.get('stock_value') or 0) > MIN_ODMAH
+
+
+def avail(v):
+    return for_order(v) or now_only(v)
 
 
 def update(p, d):
@@ -100,6 +114,8 @@ def update(p, d):
                 continue
             matched.append(v)
             p['col'][i] = [c[0], c[1], images(v), 1 if avail(v) else 0]
+            if now_only(v):
+                p['col'][i].append(v['stock_value'])
         if matched:
             used = matched
     first = next((v for v in used if avail(v) and images(v)), None) or next((v for v in used if images(v)), None)
@@ -111,6 +127,11 @@ def update(p, d):
         p.pop('na', None)
     else:
         p['na'] = 1
+    # samo „Dostupno odmah”: broj komada (prikazuje se crveno)
+    if not any(for_order(v) for v in used) and any(now_only(v) for v in used):
+        p['lo'] = sum(v['stock_value'] for v in used if now_only(v))
+    else:
+        p.pop('lo', None)
 
 
 def main():

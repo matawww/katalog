@@ -130,6 +130,7 @@
       '<div class="desc">' + esc(p.d) + '</div>' +
       (p.hl ? '<div class="hl-tag">' + esc(p.hl[0]) + ' · programira se s vašim linkom ili kontaktom</div>' : '') +
       (p.pr != null ? '<div class="price"><b>' + eur(p.pr) + '</b><span>graviranje uključeno</span></div>' : '') +
+      (p.lo ? '<div class="lo">Dostupno odmah: <b>' + p.lo + ' kom</b></div>' : '') +
       '<div class="meta">' + (p.pk ? '<span class="pk">' + ICON.box + pkShort(p) + '</span>' : '') + '<span>Materijal: <b>' + esc(p.m) + '</b></span><span class="dim">' + esc(p.dim) + '</span>' +
       '<div class="foot-row">' + (swatches(p, 10) || '<span></span>') + lasers(p) + '</div></div>' +
       '</div></div>';
@@ -330,7 +331,7 @@
     var p = byCode[code];
     dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : '' };
     var cols = p.col ? p.col.map(function (c) {
-      var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : '');
+      var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : c[4] ? ' – dostupno odmah ' + c[4] + ' kom' : '');
       return '<button type="button" class="cbtn' + (na ? ' na' : '') + '" role="radio" aria-checked="false" data-col="' + esc(c[0]) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '" style="background:' + esc(c[1]) + '"></button>';
     }).join('') + (p.more ? '<button type="button" class="cbtn cbtn-txt" role="radio" aria-checked="false" data-col="Druga boja">Druga boja</button>' : '') : '';
     dlg.innerHTML = '<button class="d-x" type="button" data-close aria-label="Zatvori">' + ICON.x + '</button>' +
@@ -338,6 +339,7 @@
       '<div class="eyebrow">' + p.cat.id + ' · ' + esc(p.cat.name) + '</div>' +
       '<div><h2 id="dTitle">' + esc(p.n) + '</h2><div class="code" style="margin-top:6px">Šifra ' + esc(p.c) + '</div></div>' +
       (p.pr != null ? '<div class="price price-lg"><b>' + eur(p.pr) + '</b><span>po komadu, usluga laserskog graviranja logotipa uključena je u cijenu</span></div>' : '') +
+      '<div class="lo d-lo" id="dLo" hidden></div>' +
       '<p style="font:400 15.5px/1.5 var(--font-sans);color:var(--ink-700)">' + esc(p.d) + '</p>' +
       (p.hl ? '<div class="d-hl"><span class="eyebrow">' + esc(p.hl[0]) + '</span>' + esc(p.hl[1]) + '</div>' : '') +
 
@@ -382,9 +384,18 @@
     }).join('') + '</div>');
     showImg(cur || imgs[0]);
   }
+  // „Dostupno odmah” (crveno) – kad za narudžbu nema ništa, a odmah je dostupno više od 5 kom
+  function updLo() {
+    var el = $('#dLo', dlg); if (!el || !dState) return;
+    var p = dState.p, c = colObj(p, dState.col);
+    var n = c ? (c[4] || null) : (p.lo || null);
+    el.hidden = !n;
+    el.innerHTML = n ? 'Dostupno odmah: <b>' + n + ' kom</b>' : '';
+  }
   function pickCol(name) {
     if (!dState) return;
     dState.col = name;
+    updLo();
     // slike odabrane boje
     var co = colObj(dState.p, name);
     if (co && co[2] && co[2].length) setGallery([dState.p.i].concat(co[2]), co[2][0]);
