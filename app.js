@@ -130,7 +130,7 @@
       '<div class="desc">' + esc(p.d) + '</div>' +
       (p.hl ? '<div class="hl-tag">' + esc(p.hl[0]) + ' · programira se s vašim linkom ili kontaktom</div>' : '') +
       (p.pr != null ? '<div class="price"><b>' + eur(p.pr) + '</b><span>graviranje uključeno</span></div>' : '') +
-      (p.lo ? '<div class="lo">Dostupno odmah: <b>' + p.lo + ' kom</b></div>' : '') +
+      (p.lo ? '<div class="lo">' + loText(p.lo) + '</div>' : '') +
       '<div class="meta">' + (p.pk ? '<span class="pk">' + ICON.box + pkShort(p) + '</span>' : '') + '<span>Materijal: <b>' + esc(p.m) + '</b></span><span class="dim">' + esc(p.dim) + '</span>' +
       '<div class="foot-row">' + (swatches(p, 10) || '<span></span>') + lasers(p) + '</div></div>' +
       '</div></div>';
@@ -331,7 +331,7 @@
     var p = byCode[code];
     dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : '' };
     var cols = p.col ? p.col.map(function (c) {
-      var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : c[4] ? ' – dostupno odmah ' + c[4] + ' kom' : '');
+      var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : c[4] && c[4] < LO_MAX ? ' – dostupno odmah ' + c[4] + ' kom' : '');
       return '<button type="button" class="cbtn' + (na ? ' na' : '') + '" role="radio" aria-checked="false" data-col="' + esc(c[0]) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '" style="background:' + esc(c[1]) + '"></button>';
     }).join('') + (p.more ? '<button type="button" class="cbtn cbtn-txt" role="radio" aria-checked="false" data-col="Druga boja">Druga boja</button>' : '') : '';
     dlg.innerHTML = '<button class="d-x" type="button" data-close aria-label="Zatvori">' + ICON.x + '</button>' +
@@ -384,13 +384,15 @@
     }).join('') + '</div>');
     showImg(cur || imgs[0]);
   }
-  // „Dostupno odmah” (crveno) – kad za narudžbu nema ništa, a odmah je dostupno više od 5 kom
+  // „Dostupno odmah” – kad za narudžbu nema ništa: ispod 50 kom broj crveno, inače „Na stanju”
+  var LO_MAX = 50;
+  function loText(n) { return n < LO_MAX ? 'Dostupno odmah: <b>' + n + ' kom</b>' : '<span class="lo-ok">Na stanju</span>'; }
   function updLo() {
     var el = $('#dLo', dlg); if (!el || !dState) return;
     var p = dState.p, c = colObj(p, dState.col);
     var n = c ? (c[4] || null) : (p.lo || null);
     el.hidden = !n;
-    el.innerHTML = n ? 'Dostupno odmah: <b>' + n + ' kom</b>' : '';
+    el.innerHTML = n ? loText(n) : '';
   }
   function pickCol(name) {
     if (!dState) return;
