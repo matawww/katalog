@@ -376,6 +376,7 @@
     });
   }
   function setGallery(imgs, cur) {
+    imgs = imgs.filter(function (u, i) { return imgs.indexOf(u) === i; });
     var box = dlg.querySelector('.d-img'), th = box.querySelector('.d-th');
     if (th) th.remove();
     box.classList.toggle('has-th', imgs.length > 1);
