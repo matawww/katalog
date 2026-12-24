@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://katalog.mthtech.hr/sitemap.xml

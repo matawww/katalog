@@ -1,6 +1,6 @@
 # MTHtech katalog – lasersko graviranje
 
-Web katalog: https://matawww.github.io/katalog/
+Web katalog: https://katalog.mthtech.hr/
 
 - `index.html`, `app.css`, `app.js` – web stranica (kategorije, pretraga, odabir proizvoda, upit za cijenu)
 - `data.js` – podaci o proizvodima (368 proizvoda, 9 kategorija)
@@ -11,7 +11,7 @@ Web katalog: https://matawww.github.io/katalog/
 Upit: kupac klikom označi proizvode, odabir se pamti u pregledniku. U panelu „Upit” upiše podatke
 i pošalje e-mailom (otvara mail aplikaciju, adresa info@mthtech.hr) ili kopira tekst upita i pošalje porukom.
 
-Objava: Settings → Pages → Deploy from a branch → `main` / `(root)`.
+Objava: Cloudflare Pages, grana `main`, bez naredbe za izgradnju. `_redirects` zatvara pristup skriptama i uputama.
 Slike proizvoda učitavaju se s weba dobavljača, pa je potrebna internetska veza.
 
 ## Dostupnost i slike iz Recoma

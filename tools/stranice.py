@@ -11,7 +11,7 @@ import html, io, json, os, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 # Javna adresa kataloga s kosom crtom na kraju, npr. 'https://katalog.primjer.hr/'
-DOMENA = 'https://matawww.github.io/katalog/'
+DOMENA = 'https://katalog.mthtech.hr/'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LO_MAX = 50  # kao u app.js
 e = lambda s: html.escape(str(s if s is not None else ''), quote=True)
