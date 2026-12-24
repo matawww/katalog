@@ -53,6 +53,7 @@
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     box: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
 
@@ -68,6 +69,17 @@
   function colObj(p, name) { return (p.col || []).filter(function (c) { return c[0] === name; })[0]; }
   // p.na = proizvod trenutno nije dostupan za narudžbu; c[3] === 0 = boja nije dostupna
   function colNA(p, name) { var c = colObj(p, name); return !!(c && c[3] === 0); }
+  // stavka upita koja u međuvremenu više nije dostupna (cijeli proizvod ili odabrana boja)
+  function lineNA(l) { var p = byCode[l.c]; return !!p.na || colNA(p, l.col); }
+  // najveća količina kad za narudžbu nema ništa, nego samo „dostupno odmah”; null = bez ograničenja
+  function limitOf(p, name) {
+    var c = colObj(p, name);
+    return (c ? c[4] : p.col ? null : p.lo) || null;
+  }
+  function limitText(p, name, q) {
+    var m = limitOf(p, name);
+    return m && q > m ? 'Odmah je dostupno ' + m + ' kom. Rok za veću količinu potvrdit ćemo u ponudi.' : '';
+  }
   function colorOf(p, name) {
     var f = (p.col || []).filter(function (c) { return c[0] === name; })[0];
     return f ? f[1] : null;
@@ -80,10 +92,10 @@
     return !ex;
   }
   function removeLine(i) { var l = sel.splice(i, 1)[0]; saveSel(l && l.c); }
-  function lineTotal(l) { var p = byCode[l.c]; return p.pr != null && l.q ? p.pr * l.q : null; }
+  function lineTotal(l) { var p = byCode[l.c]; return p.pr != null && l.q && !lineNA(l) ? p.pr * l.q : null; }
   function grandTotal() {
     var t = 0, ok = true;
-    sel.forEach(function (l) { var v = lineTotal(l); if (v == null) ok = false; else t += v; });
+    sel.forEach(function (l) { if (lineNA(l)) return; var v = lineTotal(l); if (v == null) ok = false; else t += v; });
     return { t: t, ok: ok };
   }
   function syncSel(code) {
@@ -243,13 +255,23 @@
   }
 
   // ---------- Router ----------
+  // Dok je proizvod otvoren, u adresi stoji #/p/šifra (poveznica za slanje); backHash je adresa za povratak.
+  var dlg = $('#detail'), dState = null, backHash = null;
   function route() {
-    var h = location.hash;
+    var h = location.hash, prod = null, mp = h.match(/^#\/p\/(.+)$/);
+    backHash = null;
+    if (dlg.open) dlg.close();
+    if (mp) {
+      try { prod = byCode[decodeURIComponent(mp[1])]; } catch (e) {}
+      h = prod ? '#/k/' + prod.cat.id : '#/';
+      if (!prod) { history.replaceState(null, '', '#/'); toast('Taj proizvod više nije u katalogu.'); }
+    }
     if (q.value.trim()) { q.value = ''; }
     var m = h.match(/^#\/k\/(\d+)/);
     if (m) { current = { view: 'cat', id: m[1] }; renderCat(m[1]); markExtras(); }
     else { current = { view: 'home' }; renderHome(); }
     window.scrollTo(0, 0);
+    if (prod) { openDetail(prod.c); backHash = h; }
   }
   window.addEventListener('hashchange', route);
 
@@ -326,7 +348,6 @@
   }
 
   // ---------- Detalji ----------
-  var dlg = $('#detail'), dState = null;
   function openDetail(code, gal) {
     var p = byCode[code];
     dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : '' };
@@ -337,7 +358,8 @@
     dlg.innerHTML = '<button class="d-x" type="button" data-close aria-label="Zatvori">' + ICON.x + '</button>' +
       '<div class="d-in"><div class="d-img"><img src="' + esc(p.i) + '" alt="' + esc(p.n) + '"></div><div class="d-bd">' +
       '<div class="eyebrow">' + p.cat.id + ' · ' + esc(p.cat.name) + '</div>' +
-      '<div><h2 id="dTitle">' + esc(p.n) + '</h2><div class="code" style="margin-top:6px">Šifra ' + esc(p.c) + '</div></div>' +
+      '<div><h2 id="dTitle">' + esc(p.n) + '</h2><div class="code" style="margin-top:6px">Šifra ' + esc(p.c) + '</div>' +
+      '<div class="d-share"><button type="button" class="link-btn" data-share>' + ICON.share + 'Podijeli proizvod</button><span id="dShare" role="status"></span></div></div>' +
       (p.pr != null ? '<div class="price price-lg"><b>' + eur(p.pr) + '</b><span>po komadu, usluga laserskog graviranja logotipa uključena je u cijenu</span></div>' : '') +
       '<div class="lo d-lo" id="dLo" hidden></div>' +
       '<p style="font:400 15.5px/1.5 var(--font-sans);color:var(--ink-700)">' + esc(p.d) + '</p>' +
@@ -353,6 +375,7 @@
           '<div class="d-sum" id="dSum"></div></div>' +
         (p.pk ? '<div class="d-pk">' + ICON.box + '<p>' + pkText(p) + '</p>' +
           '<button type="button" class="btn btn-ghost" data-pk="' + p.pk[0] + '">+ ' + (p.pk[1] === 'kutija' ? 'kutija' : 'paket') + ' (' + p.pk[0] + ' kom)</button></div>' : '') +
+        '<p class="lim" id="dLim" role="status"></p>' +
         '<p class="hint" id="dHint" role="status"></p>' +
         '<div class="d-btns"><button type="button" class="btn btn-lime btn-lg" data-add' + (p.na ? ' disabled' : '') + '>' + ICON.check + ' Dodaj u upit</button>' +
         '<button type="button" class="btn btn-ghost btn-lg" data-go hidden>Pregledaj upit</button></div>' +
@@ -365,6 +388,8 @@
       (p.nt ? '<p class="small">' + esc(p.nt) + '</p>' : '') +
       '</div></div>';
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    backHash = location.hash || '#/';
+    history.replaceState(null, '', '#/p/' + encodeURIComponent(p.c));
     dlg.scrollTop = 0;
     pickCol(dState.col);
     renderDLines();
@@ -423,6 +448,7 @@
   function updSum() {
     var el = $('#dSum', dlg); if (!el || !dState) return;
     var q = qtyVal(), p = dState.p;
+    $('#dLim', dlg).textContent = p.na || colNA(p, dState.col) ? '' : limitText(p, dState.col, q);
     el.innerHTML = q && p.pr != null ? '<span>Ukupno</span><b>' + eur(p.pr * q) + '</b>' : '';
   }
   function renderDLines() {
@@ -442,7 +468,22 @@
     dlg.querySelector('.d-img > img').src = u;
     dlg.querySelectorAll('[data-img]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.img === u ? 'true' : 'false'); });
   }
+  dlg.addEventListener('close', function () {
+    if (dlg.open || backHash == null) return;
+    history.replaceState(null, '', backHash); backHash = null;
+  });
+  function shareProduct() {
+    var p = dState.p, url = location.href.split('#')[0] + '#/p/' + encodeURIComponent(p.c);
+    function copy() {
+      copyText(url, dlg).then(function () { ok('Poveznica je kopirana.'); }, function () { ok('Poveznica: ' + url); });
+    }
+    function ok(t) { var h = $('#dShare', dlg); if (h) h.textContent = t; }
+    if (navigator.share) {
+      navigator.share({ title: p.n + ' – MTHtech', url: url }).catch(function (e) { if (e.name !== 'AbortError') copy(); });
+    } else copy();
+  }
   dlg.addEventListener('click', function (e) {
+    if (e.target.closest('[data-share]')) { shareProduct(); return; }
     if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
     var im = e.target.closest('[data-img]');
     if (im) { showImg(im.dataset.img); return; }
@@ -501,19 +542,26 @@
   scrim.addEventListener('click', closeInq);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !drawer.hidden) closeInq(); });
 
+  function lineWarn(l) {
+    var p = byCode[l.c];
+    if (p.na) return 'Više nije dostupno – uklonite iz upita.';
+    if (lineNA(l)) return 'Ova boja više nije dostupna – odaberite drugu.';
+    return limitText(p, l.col, l.q);
+  }
   function renderSelList() {
     var ul = $('#selList');
     ul.innerHTML = sel.map(function (l, i) {
-      var p = byCode[l.c], hex = colorOf(p, l.col), tot = lineTotal(l);
-      return '<li data-i="' + i + '"><span class="t"><img src="' + esc(p.i) + '" alt=""></span>' +
+      var p = byCode[l.c], hex = colorOf(p, l.col), tot = lineTotal(l), na = lineNA(l);
+      return '<li data-i="' + i + '"' + (na ? ' class="na"' : '') + '><span class="t"><img src="' + esc(p.i) + '" alt=""></span>' +
         '<div class="sel-info"><b>' + esc(p.n) + '</b><span>' + esc(p.c) + (p.pr != null ? ' · ' + eur(p.pr) + '/kom' : '') + '</span>' +
         (p.pk ? '<span class="sel-pk">' + pkShort(p) + (l.q && l.q % p.pk[0] ? ' · preporuka: ' + (Math.ceil(l.q / p.pk[0]) * p.pk[0]) + ' kom' : '') + '</span>' : '') +
         (p.col ? '<span class="sel-col' + (l.col ? '' : ' need') + '"><i data-sw="' + i + '" style="background:' + esc(hex || 'transparent') + '"></i>' +
           '<select data-ci="' + i + '" aria-label="Boja: ' + esc(p.n) + '"' + (l.col ? '' : ' aria-invalid="true"') + '>' +
           (l.col ? '' : '<option value="">Odaberite boju</option>') +
-          p.col.map(function (c) { return '<option' + (c[0] === l.col ? ' selected' : '') + '>' + esc(c[0]) + '</option>'; }).join('') +
+          p.col.map(function (c) { return '<option value="' + esc(c[0]) + '"' + (c[0] === l.col ? ' selected' : '') + (c[3] === 0 ? ' disabled' : '') + '>' + esc(c[0]) + (c[3] === 0 ? ' – nedostupno' : '') + '</option>'; }).join('') +
           (p.more ? '<option' + (l.col === 'Druga boja' ? ' selected' : '') + '>Druga boja</option>' : '') +
-          '</select></span>' : '') + '</div>' +
+          '</select></span>' : '') +
+        '<div class="sel-warn" data-wi="' + i + '">' + esc(lineWarn(l)) + '</div></div>' +
         '<div class="sel-q"><label><input type="number" min="1" step="1" inputmode="numeric" value="' + (l.q || '') + '" data-qi="' + i + '" aria-label="Količina: ' + esc(p.n) + '"' + (l.q ? '' : ' aria-invalid="true"') + '> kom</label>' +
         '<strong class="sel-pr" data-ti="' + i + '">' + (tot != null ? eur(tot) : '') + '</strong></div>' +
         '<button type="button" data-rm="' + i + '" aria-label="Ukloni ' + esc(p.n) + '">' + ICON.x + '</button></li>';
@@ -539,6 +587,7 @@
     if (sel[+i].q) e.target.removeAttribute('aria-invalid');
     var t = lineTotal(sel[+i]);
     $('[data-ti="' + i + '"]').textContent = t != null ? eur(t) : '';
+    $('[data-wi="' + i + '"]').textContent = lineWarn(sel[+i]);
     updTotal();
     hint.textContent = '';
   });
@@ -569,7 +618,8 @@
       var p = byCode[l.c], t = lineTotal(l);
       lines.push((i + 1) + '. ' + p.c + ' – ' + p.n + (l.col ? ', boja: ' + l.col : '') +
         ' – ' + (l.q ? l.q + ' kom' : 'količina ?') +
-        (p.pr != null ? ' × ' + eur(p.pr) + (t != null ? ' = ' + eur(t) : '') : ''));
+        (p.pr != null ? ' × ' + eur(p.pr) + (t != null ? ' = ' + eur(t) : '') : '') +
+        (limitText(p, l.col, l.q) ? ' (odmah dostupno: ' + limitOf(p, l.col) + ' kom)' : ''));
     });
     var g = grandTotal();
     if (g.t) lines.push('', 'Ukupno: ' + eur(g.t));
@@ -587,6 +637,11 @@
   function needProducts() {
     hint.className = 'hint';
     if (!sel.length) { hint.textContent = 'Najprije dodajte barem jedan proizvod u upit.'; return false; }
+    var gone = sel.filter(lineNA);
+    if (gone.length) {
+      hint.textContent = 'Više nije dostupno: ' + gone.map(function (l) { return byCode[l.c].n + (!byCode[l.c].na && l.col ? ' (' + l.col + ')' : ''); }).join(', ') + '. Uklonite ili odaberite drugu boju.';
+      return false;
+    }
     var noCol = sel.filter(function (l) { return byCode[l.c].col && !l.col; });
     if (noCol.length) {
       hint.textContent = 'Odaberite boju za: ' + noCol.map(function (l) { return byCode[l.c].n; }).join(', ') + '.';
@@ -625,12 +680,12 @@
       : 'Otvara se vaša aplikacija za poštu s pripremljenom porukom. Ako se ništa ne otvori, kliknite „Kopiraj upit” i pošaljite ga na ' + EMAIL + '.';
   });
 
-  function copyText(text) {
+  function copyText(text, host) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
     return new Promise(function (res, rej) {
       var ta = document.createElement('textarea');
       ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
+      (host || document.body).appendChild(ta); ta.select();
       try { document.execCommand('copy') ? res() : rej(); } catch (err) { rej(err); }
       ta.remove();
     });
