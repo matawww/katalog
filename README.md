@@ -34,5 +34,5 @@ spremaju u njega, nego u `~/.recom-nabavne-cijene.json`. Prodajne cijene mijenja
 ## Stranice proizvoda
 
 Svaki proizvod ima stranicu `p/<šifra>/` s opisom, cijenom i slikom, za tražilice i pregled poveznice u WhatsAppu.
-Javna adresa kataloga upisuje se u `DOMENA` u `tools/stranice.py`; tek tada nastaju `sitemap.xml`, `robots.txt`
-i oznake s punom adresom. Ručno slaganje: `python3 tools/stranice.py` (treba Pillow za nove slike).
+Javna adresa kataloga upisana je u `DOMENA` u `tools/stranice.py`; iz nje nastaju `sitemap.xml` i oznake s punom
+adresom. Ako se katalog preseli, ondje je treba promijeniti. Ručno slaganje: `python3 tools/stranice.py` (treba Pillow za nove slike).

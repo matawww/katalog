@@ -11,7 +11,7 @@ import html, io, json, os, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 # Javna adresa kataloga s kosom crtom na kraju, npr. 'https://katalog.primjer.hr/'
-DOMENA = ''
+DOMENA = 'https://matawww.github.io/katalog/'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LO_MAX = 50  # kao u app.js
 e = lambda s: html.escape(str(s if s is not None else ''), quote=True)
@@ -184,7 +184,9 @@ def generate(kat):
     if DOMENA:
         write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(
             '<url><loc>%s</loc></url>\n' % e(DOMENA + u) for u in ['', 'p/'] + ['p/%s/' % p['c'] for p in products]) + '</urlset>\n')
-        write('robots.txt', 'User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' % DOMENA)
+        # robots.txt vrijedi samo u korijenu domene, ne u podmapi kao na GitHub Pages
+        if DOMENA.count('/') == 3:
+            write('robots.txt', 'User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' % DOMENA)
 
 
 if __name__ == '__main__':
