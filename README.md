@@ -4,6 +4,8 @@ Web katalog: https://matawww.github.io/katalog/
 
 - `index.html`, `app.css`, `app.js` – web stranica (kategorije, pretraga, odabir proizvoda, upit za cijenu)
 - `data.js` – podaci o proizvodima (368 proizvoda, 9 kategorija)
+- `p/`, `og/` – stranice proizvoda i slike za dijeljenje; slaže ih `tools/stranice.py`, ne uređuju se ručno
+- `assets/gravure/` – radovi na početnoj (`NN.webp` cijeli predmet, `NN-izbliza.webp` gravura); popis je u `app.js` (`GRAVURE`)
 - `ds/` – MTHtech design system (fontovi i tokeni)
 
 Upit: kupac klikom označi proizvode, odabir se pamti u pregledniku. U panelu „Upit” upiše podatke
@@ -25,3 +27,12 @@ RECOM_API_KEY=... python3 tools/osvjezi_recom.py
 Nedostupni proizvodi prikazuju se sivo s oznakom „Nedostupno” i ne mogu se dodati u upit.
 Proizvod ili boja bez „Dostupno za narudžbe”, ali s komadima „Dostupno odmah”, računa se kao dostupan
 (polje `lo`, u bojama 5. element): ispod 50 komada crveno piše broj komada, od 50 naviše „Na stanju”.
+
+Na kraju skripta ispisuje i promjene **nabavnih** cijena. Repozitorij je javan, pa se nabavne cijene nikad ne
+spremaju u njega, nego u `~/.recom-nabavne-cijene.json`. Prodajne cijene mijenjaju se samo ručno.
+
+## Stranice proizvoda
+
+Svaki proizvod ima stranicu `p/<šifra>/` s opisom, cijenom i slikom, za tražilice i pregled poveznice u WhatsAppu.
+Javna adresa kataloga upisuje se u `DOMENA` u `tools/stranice.py`; tek tada nastaju `sitemap.xml`, `robots.txt`
+i oznake s punom adresom. Ručno slaganje: `python3 tools/stranice.py` (treba Pillow za nove slike).

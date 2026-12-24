@@ -114,7 +114,7 @@
     $('#dockN').textContent = n;
     $('#dockW').textContent = stavki(n);
     renderSelList();
-    if (onlySel && current.view === 'cat') applyFilters();
+    if (onlySel) applyFilters();
   }
 
   // ---------- Kartica ----------
@@ -150,6 +150,7 @@
 
   // ---------- Pogledi ----------
   var current = { view: 'home' }, laserF = [], onlySel = false;
+  var F = { mat: '', boja: '', cij: '', dost: false, red: '' }, filtOpen = false;
 
   function renderTabs(active) {
     tabs.innerHTML = '<a href="#/"' + (active === 'home' ? ' class="on" aria-current="page"' : '') + '>Sve kategorije</a>' +
@@ -164,10 +165,16 @@
     }
   }
 
+  // Radovi na početnoj: [datoteka u assets/gravure, predmet, naručitelj]
+  var GRAVURE = [
+    ['13', 'Drveni ukras', 'Lotus Nana'], ['15', 'Metalna olovka', 'Z1 sigurnosni sustavi'], ['04', 'Upaljač', 'Veterinarska ambulanta Tin'],
+    ['09', 'Šalica', 'Lotus Nana'], ['19', 'Metalni upaljač', 'Šuba'], ['06', 'Stolarska olovka', 'm² ing'],
+    ['14', 'Šalica', 'Vode Banovine'], ['02', 'Kemijska olovka', 'Digital marketing']
+  ];
   function renderHome() {
     document.title = 'MTHtech – Katalog za lasersko graviranje';
     renderTabs('home');
-    var mos = ['assets/ignis-soft.jpg', K.cats[1].hero[0], K.cats[7].hero[0], K.cats[5].hero[0]];
+    var mos = ['03', '07', '01', '05'];
     main.innerHTML =
       '<section class="hero"><div class="hero-in"><div>' +
         '<span class="chip"><b>2026</b>MTHtech · Katalog proizvoda</span>' +
@@ -177,7 +184,8 @@
         '<button type="button" class="btn btn-ghost btn-lg" data-scroll="kako">Kako poslati upit</button></div>' +
         '<div class="stats"><div><b>' + all.length + '</b><span>proizvoda</span></div><div><b>' + K.cats.length + '</b><span>kategorija</span></div><div><b>3</b><span>vrste lasera</span></div></div>' +
         '<p class="vat">Oslobođeno plaćanja PDV-a temeljem odredbe čl. 90. st. 1. Zakona o porezu na dodanu vrijednost.</p>' +
-      '</div><div class="mosaic" aria-hidden="true">' + mos.map(function (s) { return '<div><img src="' + esc(s) + '" alt=""></div>'; }).join('') + '</div></div></section>' +
+      '</div><div><div class="mosaic" aria-hidden="true">' + mos.map(function (k) { return '<div><img src="assets/gravure/' + k + '.webp" alt=""></div>'; }).join('') + '</div>' +
+      '<p class="mos-note">Stvarne gravure, predmeti prikazani uz pomoć umjetne inteligencije. <button type="button" class="link-btn" data-scroll="gravure">Više o fotografijama</button></p></div></div></section>' +
 
       '<section class="section" id="kategorije"><div class="wrap"><div class="sec-hd"><div><div class="eyebrow">Kategorije</div><h2>Što tražite?</h2></div></div>' +
       '<div class="cats">' + K.cats.map(function (c) {
@@ -186,6 +194,16 @@
           '</div><div class="cat-bd"><div class="cat-top"><span class="num">' + c.id + '</span><span class="cnt">' + c.products.length + ' ' + proizvoda(c.products.length) + '</span></div>' +
           '<h3>' + esc(c.name) + '</h3><p>' + esc(c.intro) + '</p><span class="go">Otvori ' + ICON.arrow + '</span></div></a>';
       }).join('') + '</div></div></section>' +
+
+      '<section class="section grav" id="gravure"><div class="wrap"><div class="sec-hd"><div><div class="eyebrow">Naši radovi</div><h2>Gravure iz naše radionice</h2></div></div>' +
+      '<div class="grav-grid">' + GRAVURE.map(function (g) {
+        return '<button type="button" class="grav-c" data-grav="' + g[0] + '" aria-pressed="false" aria-label="' + esc(g[1] + ', ' + g[2]) + ' – prikaži gravuru izbliza">' +
+          '<img loading="lazy" src="assets/gravure/' + g[0] + '.webp" width="720" height="720" alt="">' +
+          '<span class="grav-t"><b>' + esc(g[1]) + '</b><em>Gravura izbliza</em></span></button>';
+      }).join('') + '</div>' +
+      '<div class="grav-n"><p><b>O fotografijama.</b> Sve prikazane gravure stvarne su i izrađene našim laserima. Fotografije su obrađene uz pomoć umjetne inteligencije: na izvornima se ne vidi cijeli predmet, pa je prikaz upaljača, olovke, šalice ili privjeska naknadno dovršen i može se razlikovati od stvarnog proizvoda.</p>' +
+      '<p>Želite vidjeti kako gravura izgleda uživo? Na zahtjev vam šaljemo izvorne fotografije graviranih predmeta na uvid.</p>' +
+      '<a class="btn btn-dark" href="mailto:' + EMAIL + '?subject=' + encodeURIComponent('Fotografije graviranih predmeta na uvid') + '">Zatražite fotografije</a></div></div></section>' +
 
       '<section class="section how" id="kako"><div class="wrap"><div class="sec-hd"><div><div class="eyebrow">Upit za cijenu</div><h2>Tri koraka do ponude</h2></div></div>' +
       '<div class="steps">' +
@@ -201,13 +219,79 @@
       }).join('') + '</div></div></section>';
   }
 
-  function toolbar(count) {
-    return '<div class="toolbar"><div class="toolbar-in"><span class="lbl">Laser</span>' +
-      ['CO2', 'DIODA', 'IR'].map(function (l) {
-        return '<button type="button" class="fchip" data-laser="' + l + '" aria-pressed="' + (laserF.indexOf(l) !== -1) + '">' + l + '</button>';
-      }).join('') +
-      '<label class="only"><input type="checkbox" id="onlySel"' + (onlySel ? ' checked' : '') + '> Samo odabrani</label>' +
-      '<span class="res" id="res">' + count + '</span></div></div>';
+  // Skupine za filtre: [naziv, uzorak nad nazivom bez dijakritika]
+  var MATS = [
+    ['Metal', /metal|celik|aluminij|cink/], ['Drvo i bambus', /drvo|bambus/], ['Koža i eko koža', /koza|\bpu\b/],
+    ['Pluto', /pluto/], ['Plastika', /plastika|\babs\b|\bpp\b|petg|silikon|guma|eva/], ['Tekstil', /poliester|najlon|\brpet\b(?! pu)|filc/],
+    ['Kamen, keramika i staklo', /kamen|skriljevac|keramika|staklo/]
+  ];
+  var BOJE = [
+    ['Crna', /crna|crno/], ['Bijela', /bijela/], ['Siva i srebrna', /siva|srebrna|(tamni|sjajni) metal/], ['Plava', /plava/],
+    ['Zelena', /zelena|maslinasta|mint/], ['Crvena', /crvena|bordo/], ['Narančasta', /narancasta/], ['Žuta i zlatna', /zuta|zlatna/],
+    ['Ružičasta i ljubičasta', /ruzicast|roza|lila|ciklama|ljubicasta/], ['Smeđa, bež i boja drva', /smeda|bez|bakar/]
+  ];
+  var CIJENE = [['do 2 €', 0, 2], ['2 – 5 €', 2, 5], ['5 – 10 €', 5, 10], ['10 – 20 €', 10, 20], ['više od 20 €', 20, 1e9]];
+  function inGroup(groups, name, text) {
+    var g = groups.filter(function (x) { return x[0] === name; })[0];
+    return !!g && g[1].test(norm(text));
+  }
+  function hasMat(p, name) { return inGroup(MATS, name, p.m); }
+  // Prva boja proizvoda iz skupine; uz „Samo dostupno” boja mora biti dostupna. Bez izbora boje vrijedi p.b.
+  function findCol(p, name) {
+    return (p.col || []).filter(function (c) { return inGroup(BOJE, name, c[0]) && !(F.dost && c[3] === 0); })[0];
+  }
+  function hasCol(p, name) { return p.col ? !!findCol(p, name) : (p.b || []).some(function (b) { return inGroup(BOJE, name, b); }); }
+  function inPrice(p, name) {
+    var g = CIJENE.filter(function (x) { return x[0] === name; })[0];
+    return !!g && p.pr != null && p.pr > g[1] && p.pr <= g[2];
+  }
+  function matches(p) {
+    return (!laserF.length || p.l.some(function (l) { return laserF.indexOf(l) !== -1; })) && (!onlySel || isSel(p.c)) &&
+      (!F.dost || !p.na) && (!F.mat || hasMat(p, F.mat)) && (!F.boja || hasCol(p, F.boja)) && (!F.cij || inPrice(p, F.cij));
+  }
+  var SORT = {
+    rast: function (a, b) { return (a.pr == null) - (b.pr == null) || a.pr - b.pr; },
+    pad: function (a, b) { return (a.pr == null) - (b.pr == null) || b.pr - a.pr; },
+    naziv: function (a, b) { return a.n.localeCompare(b.n, 'hr'); }
+  };
+  function nFilt() { return laserF.length + !!F.mat + !!F.boja + !!F.cij + F.dost + onlySel; }
+  function resetFilt(all) {
+    F.mat = F.boja = F.cij = '';
+    if (all) { laserF = []; F.dost = onlySel = false; }
+  }
+  var listP = [];
+  function toolbar(list) {
+    listP = list;
+    function select(key, label, groups, test) {
+      var o = groups.filter(function (g) { return list.some(function (p) { return test(p, g[0]); }); });
+      if (F[key] && !o.some(function (g) { return g[0] === F[key]; })) F[key] = '';
+      if (o.length < 2 && !F[key]) return '';
+      return '<select class="fsel" data-f="' + key + '" aria-label="' + label + '"><option value="">' + label + '</option>' + o.map(function (g) {
+        return '<option' + (F[key] === g[0] ? ' selected' : '') + '>' + esc(g[0]) + '</option>';
+      }).join('') + '</select>';
+    }
+    return '<div class="toolbar' + (filtOpen ? ' open' : '') + '" id="toolbar"><div class="toolbar-in">' +
+      '<button type="button" class="fchip f-open" data-fopen aria-expanded="' + filtOpen + '" aria-controls="fset">Filtri<b id="fN"></b></button>' +
+      '<div class="fset" id="fset">' +
+        select('mat', 'Materijal', MATS, hasMat) + select('boja', 'Boja', BOJE, hasCol) + select('cij', 'Cijena', CIJENE, inPrice) +
+        '<span class="fgrp" role="group" aria-label="Laser">' + ['CO2', 'DIODA', 'IR'].map(function (l) {
+          return '<button type="button" class="fchip" data-laser="' + l + '" aria-pressed="' + (laserF.indexOf(l) !== -1) + '">' + l + '</button>';
+        }).join('') + '</span>' +
+        '<label class="only"><input type="checkbox" id="onlyAv"' + (F.dost ? ' checked' : '') + '> Samo dostupno</label>' +
+        '<label class="only"><input type="checkbox" id="onlySel"' + (onlySel ? ' checked' : '') + '> U upitu</label>' +
+        '<button type="button" class="link-btn" data-freset id="fReset" hidden>Poništi filtre</button>' +
+      '</div>' +
+      '<span class="res" id="res" role="status"></span>' +
+      '<select class="fsel fsort" data-f="red" aria-label="Razvrstaj"><option value="">Razvrstaj</option>' +
+        [['rast', 'Cijena: najniža'], ['pad', 'Cijena: najviša'], ['naziv', 'Naziv A–Ž']].map(function (x) {
+          return '<option value="' + x[0] + '"' + (F.red === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+        }).join('') + '</select>' +
+      '</div></div>';
+  }
+  function gridHtml(list) {
+    return '<div class="wrap"><div class="grid" id="grid">' + list.map(card).join('') + '</div>' +
+      '<div class="empty-st" id="none" hidden><h2>Nema proizvoda za odabrane filtre</h2><p>Uklonite neki od filtara ili ih poništite.</p>' +
+      '<button type="button" class="btn btn-dark" data-freset>Poništi filtre</button></div></div>';
   }
 
   function renderCat(id) {
@@ -219,9 +303,7 @@
       '<section class="cat-hero"><div class="cat-hero-in"><span class="ghost" aria-hidden="true">' + c.id + '</span><div>' +
       '<div class="eyebrow"><b>' + c.id + '</b>Kategorija · ' + c.products.length + ' ' + proizvoda(c.products.length) + '</div>' +
       '<h1>' + esc(c.name) + '</h1><p>' + esc(c.intro) + '</p></div></div></section>' +
-      toolbar('') +
-      '<div class="wrap"><div class="grid" id="grid">' + c.products.map(card).join('') + '</div>' +
-      '<div class="empty-st" id="none" hidden><h2>Nema proizvoda za odabrani filter</h2><p>Isključite neki od filtera iznad.</p></div></div>';
+      toolbar(c.products) + gridHtml(c.products);
     applyFilters();
   }
 
@@ -238,20 +320,29 @@
       '<section class="cat-hero"><div class="cat-hero-in"><div><div class="eyebrow">Pretraga</div>' +
       '<h1>„' + esc(term.trim()) + '”</h1><p>' + res.length + ' ' + proizvoda(res.length) + ' u svim kategorijama.</p></div></div></section>' +
       (res.length
-        ? '<div class="wrap"><div class="grid">' + res.map(card).join('') + '</div></div>'
+        ? toolbar(res) + gridHtml(res)
         : '<div class="wrap empty-st"><h2>Ništa nije pronađeno</h2><p>Pokušajte s drugim nazivom, šifrom (npr. 22.059) ili materijalom (drvo, metal, koža).</p></div>');
+    applyFilters();
   }
 
   function applyFilters() {
     var grid = $('#grid'); if (!grid) return;
-    var shown = 0;
-    grid.querySelectorAll('.card').forEach(function (el) {
-      var p = byCode[el.dataset.code];
-      var ok = (!laserF.length || p.l.some(function (l) { return laserF.indexOf(l) !== -1; })) && (!onlySel || isSel(p.c));
+    var shown = 0, els = {};
+    grid.querySelectorAll('.card').forEach(function (el) { els[el.dataset.code] = el; });
+    var order = SORT[F.red] ? listP.slice().sort(SORT[F.red]) : listP;
+    order.forEach(function (p) {
+      var el = els[p.c], ok = matches(p);
       el.hidden = !ok; if (ok) shown++;
+      // uz filtar boje kartica prikazuje proizvod u toj boji
+      var c = F.boja && ok && findCol(p, F.boja), src = c && c[2] && c[2][0] || p.i, im = $('.ph img', el);
+      if (im.getAttribute('src') !== src) { im.style.visibility = ''; im.src = src; }
+      grid.appendChild(el);
     });
+    var n = nFilt();
     $('#res').textContent = shown + ' ' + proizvoda(shown);
     $('#none').hidden = shown > 0;
+    $('#fN').textContent = n || '';
+    $('#fReset').hidden = !n;
   }
 
   // ---------- Router ----------
@@ -268,7 +359,7 @@
     }
     if (q.value.trim()) { q.value = ''; }
     var m = h.match(/^#\/k\/(\d+)/);
-    if (m) { current = { view: 'cat', id: m[1] }; renderCat(m[1]); markExtras(); }
+    if (m) { if (current.id !== m[1]) resetFilt(); current = { view: 'cat', id: m[1] }; renderCat(m[1]); markExtras(); }
     else { current = { view: 'home' }; renderHome(); }
     window.scrollTo(0, 0);
     if (prod) { openDetail(prod.c); backHash = h; }
@@ -279,7 +370,7 @@
   q.addEventListener('input', function () {
     clearTimeout(st);
     st = setTimeout(function () {
-      if (q.value.trim().length >= 2) { current = { view: 'search' }; renderSearch(q.value); markExtras(); window.scrollTo(0, 0); }
+      if (q.value.trim().length >= 2) { if (current.view !== 'search') resetFilt(); current = { view: 'search' }; renderSearch(q.value); markExtras(); window.scrollTo(0, 0); }
       else if (!q.value.trim() && current.view === 'search') { route(); }
     }, 180);
   });
@@ -297,10 +388,23 @@
   main.addEventListener('click', function (e) {
     var sc = e.target.closest('[data-scroll]');
     if (sc) { document.getElementById(sc.dataset.scroll).scrollIntoView({ behavior: 'smooth' }); return; }
+    var gr = e.target.closest('[data-grav]');
+    if (gr) {
+      var near = gr.getAttribute('aria-pressed') !== 'true';
+      gr.setAttribute('aria-pressed', near);
+      $('img', gr).src = 'assets/gravure/' + gr.dataset.grav + (near ? '-izbliza' : '') + '.webp';
+      $('em', gr).textContent = near ? 'Cijeli predmet' : 'Gravura izbliza';
+      return;
+    }
     var info = e.target.closest('[data-info]');
     if (info) { e.stopPropagation(); openDetail(info.dataset.info, !!info.dataset.gal); return; }
     var c = e.target.closest('.card');
     if (c) { openDetail(c.dataset.code); return; }
+    if (e.target.closest('[data-freset]')) {
+      resetFilt(true); $('#toolbar').outerHTML = toolbar(listP); applyFilters(); return;
+    }
+    var fo = e.target.closest('[data-fopen]');
+    if (fo) { filtOpen = !filtOpen; fo.setAttribute('aria-expanded', filtOpen); $('#toolbar').classList.toggle('open', filtOpen); return; }
     var f = e.target.closest('[data-laser]');
     if (f) {
       var l = f.dataset.laser, i = laserF.indexOf(l);
@@ -311,6 +415,8 @@
   });
   main.addEventListener('change', function (e) {
     if (e.target.id === 'onlySel') { onlySel = e.target.checked; applyFilters(); }
+    if (e.target.id === 'onlyAv') { F.dost = e.target.checked; applyFilters(); }
+    if (e.target.dataset.f) { F[e.target.dataset.f] = e.target.value; applyFilters(); }
   });
   main.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('card')) {
@@ -350,7 +456,8 @@
   // ---------- Detalji ----------
   function openDetail(code, gal) {
     var p = byCode[code];
-    dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : '' };
+    var fc = F.boja && current.view !== 'home' && $('#grid') && findCol(p, F.boja);
+    dState = { p: p, col: p.col && p.col.length === 1 ? p.col[0][0] : fc && fc[3] !== 0 ? fc[0] : '' };
     var cols = p.col ? p.col.map(function (c) {
       var na = c[3] === 0, t = c[0] + (na ? ' – nedostupno' : c[4] && c[4] < LO_MAX ? ' – dostupno odmah ' + c[4] + ' kom' : '');
       return '<button type="button" class="cbtn' + (na ? ' na' : '') + '" role="radio" aria-checked="false" data-col="' + esc(c[0]) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '" style="background:' + esc(c[1]) + '"></button>';
@@ -473,7 +580,7 @@
     history.replaceState(null, '', backHash); backHash = null;
   });
   function shareProduct() {
-    var p = dState.p, url = location.href.split('#')[0] + '#/p/' + encodeURIComponent(p.c);
+    var p = dState.p, url = new URL('p/' + encodeURIComponent(p.c) + '/', location.href.split('#')[0]).href;
     function copy() {
       copyText(url, dlg).then(function () { ok('Poveznica je kopirana.'); }, function () { ok('Poveznica: ' + url); });
     }
